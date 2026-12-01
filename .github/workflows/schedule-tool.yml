@@ -1,0 +1,20 @@
+# 일회성 관리 도구: 시간표 데이터를 읽거나(dump) 고칩니다. 직접 실행(workflow_dispatch)할 때만 동작합니다.
+name: schedule-tool
+on:
+  workflow_dispatch:
+    inputs:
+      script: { description: 'tools 폴더의 스크립트 이름', default: 'schedule-dump.mjs' }
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: npm i --no-save firebase-admin@12 >/dev/null 2>&1
+      - env:
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          echo "$SA" > "$RUNNER_TEMP/sa.json"
+          GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json" node "tools/${{ inputs.script }}"
+          rm -f "$RUNNER_TEMP/sa.json"
