@@ -3,6 +3,7 @@ name: schedule-tool
 on:
   workflow_dispatch:
     inputs:
+      dry: { description: "1 이면 계획만 출력", default: "" }
       script: { description: 'tools 폴더의 스크립트 이름', default: 'schedule-dump.mjs' }
 jobs:
   run:
@@ -16,5 +17,5 @@ jobs:
           SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
         run: |
           echo "$SA" > "$RUNNER_TEMP/sa.json"
-          GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json" node "tools/${{ inputs.script }}"
+          DRY="${{ inputs.dry }}" GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json" node "tools/${{ inputs.script }}"
           rm -f "$RUNNER_TEMP/sa.json"
