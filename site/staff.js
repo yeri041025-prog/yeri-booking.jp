@@ -92,7 +92,7 @@ function renderSession(day, slot) {
   let seats = ''; for (let i = 0; i < slot.cap; i++) seats += '<span class="seat' + (i < n ? ' on' : '') + '"></span>';
   let h = '<div class="sess"><button class="shead" type="button" data-slot="' + esc(slot.id) + '" aria-expanded="' + isOpen + '">'
     + '<span class="time">' + esc(slot.start) + '–' + esc(slot.end) + '</span>'
-    + '<span class="sinfo"><b>' + esc(slot.name) + '</b><small>' + esc(teacherName(sched, slot.teacher)) + '</small><span class="seats" aria-hidden="true">' + seats + '</span></span>'
+    + '<span class="sinfo"><b>' + esc(slot.name) + (slot.one ? ' <span class="onetag">1:1</span>' : '') + '</b><small>' + esc(teacherName(sched, slot.teacher)) + '</small><span class="seats" aria-hidden="true">' + seats + '</span></span>'
     + '<span class="count">' + n + '/' + slot.cap + '<span class="pill ' + st[0] + '">' + (isOff(slot, day.date) ? '휴강' : st[1]) + '</span></span></button>';
   if (isOpen) {
     h += '<div class="sbody">' + (isOff(slot, day.date) ? '<p class="hint offnote">휴강일입니다. 학생은 예약할 수 없어요. 이미 예약한 분이 있으면 "횟수 돌려주고 취소"로 정리해주세요.</p>' : '');
@@ -236,6 +236,7 @@ function slotFormHtml() {
     + '<div class="grid2"><label>적용 시작일 (비우면 계속)<input id="sf-from" type="date" value="' + esc(cur.from || '') + '"></label>'
     + '<label>적용 종료일 (비우면 계속)<input id="sf-to" type="date" value="' + esc(cur.to || '') + '"></label></div>'
     + '<p class="hint">달이 바뀌면서 시간이 달라지는 수업은, 지난 시간표 수업의 종료일을 말일로 하고 새 수업을 다음 달 1일 시작으로 추가하세요. 그러면 이번 달 수업은 그대로 유지됩니다.</p>'
+    + '<label class="chk"><input type="checkbox" id="sf-one"' + (cur.one ? ' checked' : '') + '> 1:1 수업 (정원 1명 · 담당 센세에게 정해 둔 1:1 크레딧이 소진됩니다)</label>'
     + '<label class="chk"><input type="checkbox" id="sf-online"' + (cur.online !== false ? ' checked' : '') + '> 온라인 참여 가능 (학생이 예약할 때 현장/온라인 선택)</label>'
     + '<label>기본 강의실<input id="sf-room" maxlength="20" placeholder="예: 301호" value="' + esc(cur.room || '') + '"></label>'
     + '<div class="grid2"><label>시작<input id="sf-start" type="time" required value="' + esc(cur.start) + '"></label>'
@@ -255,7 +256,7 @@ function renderSchedule(preserve) {
   if (!teacherIds(sched).length) html += '<p class="hint">먼저 "센세 관리" 탭에서 센세를 추가해주세요.</p>';
   if (!list.length) html += '<p class="empty">등록된 수업이 없습니다.</p>';
   else {
-    const liOf = s => s.id === editing ? '<li class="editing" style="display:block">' + slotFormHtml() + '</li>' : '<li' + (s.to && s.to < today ? ' class="ended"' : '') + '><span class="info"><b>' + esc(s.name) + '</b><small>' + esc(teacherName(sched, s.teacher)) + ' · ' + esc(daysLabel(s.days)) + ' ' + esc(s.start) + '–' + esc(s.end) + ' · 정원 ' + esc(s.cap) + '명' + (s.online === false ? ' · 현장만' : ' · 💻온라인 가능') + (s.room ? ' · ' + esc(s.room) : '')
+    const liOf = s => s.id === editing ? '<li class="editing" style="display:block">' + slotFormHtml() + '</li>' : '<li' + (s.to && s.to < today ? ' class="ended"' : '') + '><span class="info"><b>' + esc(s.name) + '</b><small>' + esc(teacherName(sched, s.teacher)) + ' · ' + esc(daysLabel(s.days)) + ' ' + esc(s.start) + '–' + esc(s.end) + ' · 정원 ' + esc(s.cap) + '명' + (s.one ? ' · 👤1:1' : '') + (s.online === false ? ' · 현장만' : ' · 💻온라인 가능') + (s.room ? ' · ' + esc(s.room) : '')
       + (s.from || s.to ? ' · 적용 ' + esc(s.from ? dotDate(s.from) : '처음') + ' ~ ' + esc(s.to ? dotDate(s.to) : '계속') : '') + '</small></span>'
       + '<span class="btns"><button class="act" type="button" data-editslot="' + esc(s.id) + '">수정</button>'
       + '<button class="act' + (confirmCancel['slot_' + s.id] ? ' danger' : '') + '" type="button" data-delslot="' + esc(s.id) + '">' + (confirmCancel['slot_' + s.id] ? '삭제 확인' : '삭제') + '</button></span></li>';
@@ -288,7 +289,8 @@ function renderSchedule(preserve) {
 }
 
 async function saveSlot() {
-  const name = $('sf-name').value.trim(), teacher = $('sf-teacher').value, cap = parseInt($('sf-cap').value, 10);
+  const one = $('sf-one').checked;
+  const name = $('sf-name').value.trim(), teacher = $('sf-teacher').value, cap = one ? 1 : parseInt($('sf-cap').value, 10);
   const days = DOW_ORDER.filter(d => $('sf-day-' + d).checked), start = $('sf-start').value, end = $('sf-end').value;
   if (!name) return setMsg('slot-msg', false, '수업명을 입력해주세요.');
   if (!sched.teachers[teacher]) return setMsg('slot-msg', false, '담당 센세를 골라주세요.');
@@ -301,6 +303,7 @@ async function saveSlot() {
   const before = isNew ? null : sched.slots[id];
   const next = clone(sched);
   next.slots[id] = { name, teacher, cap, days, start, end };
+  if (one) next.slots[id].one = true;
   const room = $('sf-room').value.trim().slice(0, 20); if (room) next.slots[id].room = room;
   if (!$('sf-online').checked) next.slots[id].online = false;
   if (from) next.slots[id].from = from;
@@ -462,6 +465,7 @@ function renderTeachers(preserve) {
         : '<b>' + esc(teacherName(sched, id)) + '</b>';
       return '<li><span class="info">' + nameCell
         + '<small>수업 ' + slotsOf(id) + '개 · ' + (emails.length ? emails.map(e => esc(e) + ' <button class="act" type="button" data-delemail="' + esc(e) + '" aria-label="' + esc(e) + ' 로그인 권한 삭제">×</button>').join(' ') : '로그인 계정 없음 (수강생 화면에는 표시됩니다)') + '</small></span>'
+        + '<form class="row onecr" data-onecr="' + esc(id) + '"><label>등급<input id="gr_' + esc(id) + '" maxlength="10" placeholder="예: 시니어" value="' + esc((sched.teachers[id] || {}).grade || '') + '"></label><label>1:1 소진 크레딧<input id="oc_' + esc(id) + '" type="number" min="1" max="20" placeholder="1" value="' + esc((sched.teachers[id] || {}).oneCredits || '') + '"></label><button class="act" type="submit">저장</button></form>'
         + '<span class="btns"><button class="act" type="button" data-rename-start="' + esc(id) + '">이름 변경</button>'
         + '<button class="act' + (confirmCancel['t_' + id] ? ' danger' : '') + '" type="button" data-delteacher="' + esc(id) + '">' + (confirmCancel['t_' + id] ? '삭제 확인' : '삭제') + '</button></span></li>';
     }).join('') + '</ul>';
@@ -929,6 +933,17 @@ document.addEventListener('submit', async e => {
     if (!isEmail(email)) return setMsg('admin-msg', false, '이메일 형식이 올바르지 않습니다.');
     try { await setDoc(doc(db, 'staff', email), { role: 'admin' }); $('af-email').value = ''; setMsg('admin-msg', true, '관리자를 추가했습니다.'); }
     catch (err) { setMsg('admin-msg', false, '추가하지 못했습니다.'); }
+    return;
+  }
+  if (f.dataset && f.dataset.onecr) {
+    e.preventDefault();
+    const tid = f.dataset.onecr, oc = $('oc_' + tid).value.trim(), gr = $('gr_' + tid).value.trim().slice(0, 10);
+    if (oc && !(parseInt(oc, 10) >= 1 && parseInt(oc, 10) <= 20)) { setMsg('teacher-msg', false, '1:1 소진 크레딧은 1~20 사이로 입력해주세요.'); return; }
+    const next = clone(sched), t = next.teachers[tid];
+    if (oc) t.oneCredits = parseInt(oc, 10); else delete t.oneCredits;
+    if (gr) t.grade = gr; else delete t.grade;
+    try { await setDoc(doc(db, 'config', 'schedule'), next); setMsg('teacher-msg', true, teacherName(sched, tid) + ' 센세 1:1 설정을 저장했습니다.' + (oc ? ' (1:1 수업 1회에 ' + oc + '크레딧)' : '')); }
+    catch (err) { setMsg('teacher-msg', false, '저장하지 못했습니다.'); }
     return;
   }
   if (f.dataset && f.dataset.rename) {

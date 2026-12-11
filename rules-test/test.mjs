@@ -27,16 +27,17 @@ const onceKeyOf = async (k, name, last4) => k + '_' + (await sha(name.toLowerCas
 const anon = uid => env.authenticatedContext(uid, { firebase: { sign_in_provider: 'anonymous' } }).firestore();
 
 const SCHED = {
-  teachers: { sara: { name: '사라센세' } },
+  teachers: { sara: { name: '사라센세', oneCredits: 3 } },
   slots: {
     p2: { name: '패턴회화', teacher: 'sara', cap: 10, days: [0, 1, 2, 3, 4, 5, 6], start: '18:30', end: '19:50' },
     p3: { name: '패턴회화2', teacher: 'sara', cap: 10, days: [0, 1, 2, 3, 4, 5, 6], start: '19:50', end: '21:10' },
     t4: { name: '테마회화(上)', teacher: 'sara', cap: 14, days: [0, 1, 2, 3, 4, 5, 6], start: '19:00', end: '21:00' },
     a1: { name: '애니', teacher: 'sara', cap: 5, days: [0, 1, 2, 3, 4, 5, 6], start: '12:00', end: '12:50' },
+    o1: { name: '1:1', teacher: 'sara', cap: 1, one: true, days: [0, 1, 2, 3, 4, 5, 6], start: '15:00', end: '15:50' },
     soon: { name: '곧시작', teacher: 'sara', cap: 10, days: [0, 1, 2, 3, 4, 5, 6], start: '23:30', end: '23:59' }
   }
 };
-const costOf = s => { const m = (+SCHED.slots[s].end.slice(0, 2)) * 60 + (+SCHED.slots[s].end.slice(3, 5)) - (+SCHED.slots[s].start.slice(0, 2)) * 60 - (+SCHED.slots[s].start.slice(3, 5)); return m >= 120 ? 2 : 1; };
+const costOf = s => { if (SCHED.slots[s].one) return SCHED.teachers[SCHED.slots[s].teacher].oneCredits; const m = (+SCHED.slots[s].end.slice(0, 2)) * 60 + (+SCHED.slots[s].end.slice(3, 5)) - (+SCHED.slots[s].start.slice(0, 2)) * 60 - (+SCHED.slots[s].start.slice(3, 5)); return m >= 120 ? 2 : 1; };
 
 async function seed(members) {
   await env.clearFirestore();
@@ -104,6 +105,24 @@ await t('R15 다른 기기에서 2회짜리 취소 + 2회 환불', cancel(anon('
 ok('R15b 횟수 4→6', (await credits(hong.key)) === 6, await credits(hong.key));
 ok('R15c 좌석/예약/사본이 모두 삭제됨', await admin(async db => (await db.doc(`seats/${D}_t4_1`).get()).exists === false && (await db.doc(`bookings/${D}_t4_1`).get()).exists === false && (await db.doc(`members/${hong.key}/mine/${D}_t4_1`).get()).exists === false));
 await t('R16 환불만 따로 받으려는 시도(예약 문서 그대로) 거절', anon('phoneB').doc('members/' + hong.key).update({ credits: FV.increment(1), lastRef: `${D}_a1_1` }), false);
+
+// 1:1 수업: 센세에게 정한 크레딧(3)이 소진되고, 정원은 1명
+{
+  const m1 = { name: '이일일', last4: '1111', credits: 10 }; m1.key = await memberKey(m1.name, m1.last4);
+  const m2 = { name: '박일일', last4: '2222', credits: 10 }; m2.key = await memberKey(m2.name, m2.last4);
+  await seed([m1, m2]);
+  const book1 = (db, uid, mem, n, cost) => { const k = D + '_o1', id = k + '_' + n; return onceKeyOf(k, mem.name, mem.last4).then(once => { const b = db.batch();
+    b.set(db.doc('seats/' + id), { date: D, slot: 'o1', n, uid, at: 1 });
+    b.set(db.doc('bookings/' + id), { date: D, slot: 'o1', n, teacher: 'sara', name: mem.name, last4: mem.last4, memberId: mem.key, cost, uid, onceKey: once, at: 1 });
+    b.set(db.doc(`members/${mem.key}/mine/${id}`), { date: D, slot: 'o1', n, onceKey: once, cost, name: mem.name, uid, at: 1 });
+    b.set(db.doc('once/' + once), { uid, date: D, slot: 'o1' });
+    b.update(db.doc('members/' + mem.key), { credits: FV.increment(-cost), lastRef: id }); return b.commit(); }); };
+  await t('O1 1:1 수업을 센세 1:1 크레딧(3)보다 적게 차감하는 예약은 거절', book1(anon('o1a'), 'o1a', m1, 1, 1), false);
+  await t('O2 1:1 수업 3크레딧 예약 성공', book1(anon('o1a'), 'o1a', m1, 1, 3), true);
+  ok('O2b 횟수 10→7', (await credits(m1.key)) === 7, await credits(m1.key));
+  await t('O3 1:1 수업 정원(1명) 초과 거절', book1(anon('o1b'), 'o1b', m2, 2, 3), false);
+  await t('O4 1:1 수업을 많이 차감(4)하는 예약도 거절', book1(anon('o1b'), 'o1b', m2, 1, 4), false);
+}
 
 // ---------- 2) 동시 접속 시험 ----------
 const USERS = 200, DATES = [dayPlus(2), dayPlus(3), dayPlus(4)], SLOTS = ['p2', 'p3', 'a1', 't4'];

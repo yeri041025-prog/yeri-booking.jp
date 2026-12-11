@@ -204,7 +204,7 @@ function renderWeek() {
 function renderCard(date, slot) {
   const cap = slot.cap, n = countOf(date, slot.id), full = n >= cap, left = Math.max(0, cap - n);
   const ended = isEnded(date, slot), my = myBookings(date, slot.id), k = key(date, slot.id);
-  const isOpen = openSlot === slot.id, d = parseDate(date), cost = slotCost(slot), off = isOff(slot, date);
+  const isOpen = openSlot === slot.id, d = parseDate(date), cost = slotCost(slot, sched), off = isOff(slot, date);
   // 정원은 보여주지 않고, 자리가 거의 찼을 때만 남은 자리를 알려줍니다.
   const low = !ended && !full && left <= LOW_LEFT;
   const tagText = off ? '휴강' : ended ? '종료된 수업' : (full ? '정원이 모두 찼어요' : (low ? '마감 임박 · 잔여 ' + left + '석' : '예약 가능'));
@@ -216,7 +216,7 @@ function renderCard(date, slot) {
   else if (my.length) btn = '<button class="bookbtn ghost" type="button" data-slotbtn="' + esc(slot.id) + '" aria-expanded="' + isOpen + '">내 예약 보기</button>';
   else btn = '<button class="bookbtn" type="button" data-slotbtn="' + esc(slot.id) + '" aria-expanded="' + isOpen + '">예약하기</button>';
   const tname = teacherName(sched, slot.teacher);
-  let h = '<article class="card' + (ended ? ' ended' : '') + '"><div class="top"><span class="tag' + (low || off ? ' warn' : '') + '">' + tagText + '</span>' + (cost > 1 ? '<span class="costtag">' + cost + '회 차감</span>' : '') + mark + '</div>'
+  let h = '<article class="card' + (ended ? ' ended' : '') + '"><div class="top"><span class="tag' + (low || off ? ' warn' : '') + '">' + tagText + '</span>' + (slot.one ? '<span class="costtag one">👤 1:1 · ' + cost + '크레딧</span>' : (cost > 1 ? '<span class="costtag">' + cost + '회 차감</span>' : '')) + mark + '</div>'
     + '<h3>' + esc(slot.name) + '</h3>'
     + '<div class="when"><span>' + (d.getUTCMonth() + 1) + '월 ' + d.getUTCDate() + '일 (' + DOW[d.getUTCDay()] + ')</span><span class="sep"></span><span>' + esc(slot.start) + ' – ' + esc(slot.end) + '</span>' + ((rooms[k] || slot.room) ? '<span class="sep"></span><span class="room' + (rooms[k] ? ' moved' : '') + '">📍 ' + esc(rooms[k] || slot.room) + (rooms[k] ? ' (변경)' : '') + '</span>' : '') + (slot.online !== false ? '<span class="sep"></span><span class="room online">💻 온라인 참여 가능</span>' : '') + '</div>'
     + (topics[k] ? '<p class="topic"><b>이날의 주제</b>' + esc(topics[k]) + '</p>' : '')
@@ -298,7 +298,7 @@ async function reserve(date, slot, mode) {
   if (isEnded(date, def)) return { ok: false, text: '이미 끝난 수업입니다.' };
   if (!isOpenDate(date, today)) return { ok: false, text: '아직 오픈되지 않은 시간표입니다. ' + opensOn(date) + '부터 예약할 수 있어요.' };
   mode = mode === 'online' && def.online !== false ? 'online' : 'onsite';
-  const cost = slotCost(def);
+  const cost = slotCost(def, sched);
   const problem = passProblem(date, cost);
   if (problem) return { ok: false, text: problem };
   const name = member.name, last4 = member.last4;

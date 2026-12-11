@@ -70,7 +70,9 @@ service cloud.firestore {
     // 120분 이상 수업은 2회, 그 외는 1회가 차감됩니다. (c: 예약 문서에 적힌 차감 횟수)
     function costOk(def, c) {
       let mins = int(def.end[0:2]) * 60 + int(def.end[3:5]) - int(def.start[0:2]) * 60 - int(def.start[3:5]);
-      return c is int && ((mins >= 120 && c == 2) || (mins < 120 && c == 1));
+      return c is int && (('one' in def && def.one == true)
+        ? c == sched().teachers[def.teacher].get('oneCredits', 1)
+        : ((mins >= 120 && c == 2) || (mins < 120 && c == 1)));
     }
 
     // 날짜(YYYY-MM-DD)를 비교하기 쉬운 숫자로 (예: 20261109). '09' 같은 앞자리 0을 피하려고 앞에 1을 붙였다 뺍니다.

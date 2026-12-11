@@ -1,0 +1,13 @@
+# 보안 규칙 시험(에뮬레이터). 직접 실행(workflow_dispatch)할 때만 동작하고 사이트 배포 크레딧과 무관합니다.
+name: rules-test
+on: { workflow_dispatch: {} }
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - run: cd rules-test && npm install --no-audit --no-fund && npm test 2>&1 | tail -150

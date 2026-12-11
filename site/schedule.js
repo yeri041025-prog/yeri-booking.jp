@@ -12,7 +12,11 @@ export const minutesBetween = (start, end) => (+end.slice(0, 2)) * 60 + (+end.sl
 export const capForMinutes = m => (m >= 120 ? 14 : (m >= 70 ? 10 : 5));
 // 120분 이상 수업은 2회, 그 외는 1회가 차감됩니다.
 export const costForMinutes = m => (m >= 120 ? 2 : 1);
-export const slotCost = s => costForMinutes(minutesBetween(s.start, s.end));
+// 1:1 수업(s.one)은 담당 센세에게 정해 둔 1:1 크레딧(oneCredits)만큼, 그 외에는 수업 길이 규칙으로 차감됩니다.
+export function slotCost(s, sched) {
+  if (s && s.one) { const t = sched && sched.teachers && sched.teachers[s.teacher]; const c = t ? parseInt(t.oneCredits, 10) : 1; return c >= 1 ? c : 1; }
+  return costForMinutes(minutesBetween(s.start, s.end));
+}
 export const defaultCap = (start, end) => capForMinutes(minutesBetween(start, end));
 
 // days: 0=일 1=월 2=화 3=수 4=목 5=금 6=토
