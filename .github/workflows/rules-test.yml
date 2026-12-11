@@ -18,4 +18,4 @@ jobs:
           cd rules-test
           cp ../firestore.rules ./firestore.rules && sed -i 's#\.\./firestore.rules#firestore.rules#' firebase.json
           npm install --no-audit --no-fund
-          npm test 2>&1 | tail -200
+          npm test 2>&1 | grep -E "FAIL|PASS O|passed|Error"
