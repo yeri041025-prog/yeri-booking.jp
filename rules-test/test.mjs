@@ -47,7 +47,7 @@ async function seed(members) {
     for (const m of members) await db.doc('members/' + m.key).set({ name: m.name, last4: m.last4, start: '2020-01-01', end: '2099-12-31', credits: m.credits, total: m.credits, lastRef: '' });
   });
 }
-const admin = fn => env.withSecurityRulesDisabled(ctx => fn(ctx.firestore()));
+const admin = async fn => { let out; await env.withSecurityRulesDisabled(async ctx => { out = await fn(ctx.firestore()); }); return out; };
 
 // 학생 화면(student.js)의 예약/취소 묶음 쓰기를 그대로 흉내
 async function book(db, uid, mem, date, slot, n) {
