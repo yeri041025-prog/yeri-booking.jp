@@ -1,6 +1,9 @@
 # 보안 규칙 시험(에뮬레이터). 직접 실행(workflow_dispatch)할 때만 동작하고 사이트 배포 크레딧과 무관합니다.
 name: rules-test
-on: { workflow_dispatch: {} }
+on:
+  workflow_dispatch:
+  push:
+    branches: [one-to-one]
 jobs:
   test:
     runs-on: ubuntu-latest
