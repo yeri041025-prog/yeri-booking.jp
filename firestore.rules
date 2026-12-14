@@ -38,8 +38,6 @@ service cloud.firestore {
     // 현재 시간표
     function sched() { return get(/databases/$(database)/documents/config/schedule).data; }
 
-    function seatRef(id) { return /databases/$(database)/documents/seats/$(id); }
-
     // 예약할 수 있는 시간: 1:1 수업은 시작 24시간 전까지.
     // 단체 수업은 이미 신청자가 있으면 시작 직전까지, 첫 신청자라면 시작 12시간 전까지.
     // (이미 있는 좌석은 앞쪽 번호부터 6개까지만 확인합니다. 수강생 화면은 빈 좌석 중 무작위로 고르지만, 실제로는 이 확인으로 충분히 걸러집니다.)
