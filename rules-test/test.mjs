@@ -94,6 +94,7 @@ await t('R11 이름+번호 아는 사람은 어느 기기에서든 내 예약 �
 
 // 24시간 이내 취소 불가
 await admin(async db => { await db.doc('members/' + kim.key).update({ credits: 5 }); });
+await admin(async db => { await db.doc('seats/' + dayPlus(0) + '_soon_5').set({ date: dayPlus(0), slot: 'soon', n: 5, uid: 'other', at: 1 }); });  // 이미 신청자가 있는 수업이면 직전까지 예약 가능
 await t('R12 오늘 수업 예약', book(anon('phoneA'), 'phoneA', kim, dayPlus(0), 'soon', 1), true);
 await t('R12b 24시간 이내 취소 거절', cancel(anon('phoneA'), kim, dayPlus(0), 'soon', 1), false);
 
