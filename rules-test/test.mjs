@@ -124,6 +124,33 @@ await t('R16 환불만 따로 받으려는 시도(예약 문서 그대로) 거�
   await t('O4 1:1 수업을 많이 차감(4)하는 예약도 거절', book1(anon('o1b'), 'o1b', m2, 1, 4), false);
 }
 
+// 예약 가능 시간: 1:1은 시작 24시간 전까지, 단체는 신청자가 있으면 직전까지·첫 신청자는 12시간 전까지
+// (시험 환경의 시계는 진짜 시계라서, 시작 시각이 '지금부터 N시간 뒤'가 되는 수업을 시험마다 새로 만듭니다.)
+{
+  const hhmm = ms => { const d = kst(ms); return String(d.getUTCHours()).padStart(2, '0') + ':' + String(d.getUTCMinutes()).padStart(2, '0'); };
+  const w1 = { name: '윈일', last4: '3333', credits: 20 }; w1.key = await memberKey(w1.name, w1.last4);
+  const w2 = { name: '윈이', last4: '4444', credits: 20 }; w2.key = await memberKey(w2.name, w2.last4);
+  const mk = (id, hours, one) => { const st = Date.now() + hours * 3600000, en = st + 50 * 60000; return { id, date: ymd(kst(st)), def: { name: id, teacher: 'sara', cap: one ? 1 : 10, ...(one ? { one: true } : {}), days: [0, 1, 2, 3, 4, 5, 6], start: hhmm(st), end: hhmm(en) } }; };
+  const cases = [mk('w10', 10, false), mk('w10b', 10, false), mk('w20', 20, false), mk('o20', 20, true), mk('o30', 30, true)];
+  const SAVED = JSON.parse(JSON.stringify(SCHED));
+  for (const c of cases) SCHED.slots[c.id] = c.def;
+  await seed([w1, w2]);
+  const bookW = (db, uid, mem, c, n) => { const k = c.date + '_' + c.id, id = k + '_' + n, cost = costOf(c.id); return onceKeyOf(k, mem.name, mem.last4).then(once => { const b = db.batch();
+    b.set(db.doc('seats/' + id), { date: c.date, slot: c.id, n, uid, at: 1 });
+    b.set(db.doc('bookings/' + id), { date: c.date, slot: c.id, n, teacher: 'sara', name: mem.name, last4: mem.last4, memberId: mem.key, cost, uid, onceKey: once, at: 1 });
+    b.set(db.doc(`members/${mem.key}/mine/${id}`), { date: c.date, slot: c.id, n, onceKey: once, cost, name: mem.name, uid, at: 1 });
+    b.set(db.doc('once/' + once), { uid, date: c.date, slot: c.id });
+    b.update(db.doc('members/' + mem.key), { credits: FV.increment(-cost), lastRef: id }); return b.commit(); }); };
+  const [w10, w10b, w20, o20, o30] = cases;
+  await t('W1 단체수업: 신청자가 없고 시작 10시간 전이면(첫 신청자 12시간 규칙) 거절', bookW(anon('w1'), 'w1', w1, w10, 1), false);
+  await admin(async db => { await db.doc('seats/' + w10b.date + '_w10b_2').set({ date: w10b.date, slot: 'w10b', n: 2, uid: 'someone', at: 1 }); });
+  await t('W2 단체수업: 이미 신청자가 있으면 10시간 전에도 예약 성공', bookW(anon('w2'), 'w2', w2, w10b, 1), true);
+  await t('W3 단체수업: 첫 신청자도 20시간 전이면 성공', bookW(anon('w1'), 'w1', w1, w20, 1), true);
+  await t('W4 1:1 수업: 시작 20시간 전이면(24시간 규칙) 거절', bookW(anon('w2'), 'w2', w2, o20, 1), false);
+  await t('W5 1:1 수업: 시작 30시간 전이면 성공', bookW(anon('w2'), 'w2', w2, o30, 1), true);
+  SCHED.teachers = SAVED.teachers; SCHED.slots = SAVED.slots;
+}
+
 // ---------- 2) 동시 접속 시험 ----------
 const USERS = 200, DATES = [dayPlus(2), dayPlus(3), dayPlus(4)], SLOTS = ['p2', 'p3', 'a1', 't4'];
 const mems = [];
