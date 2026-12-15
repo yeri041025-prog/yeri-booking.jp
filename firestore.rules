@@ -39,7 +39,7 @@ service cloud.firestore {
     function sched() { return get(/databases/$(database)/documents/config/schedule).data; }
 
     // 예약할 수 있는 시간: 1:1 수업은 시작 24시간 전까지.
-    // 단체 수업은 이미 신청자가 있으면 시작 직전까지, 첫 신청자라면 시작 12시간 전까지.
+    // 단체 수업은 이미 신청자가 있으면 시작 직전까지, 첫 신청자라면 시작 1시간 전까지.
     // (이미 있는 좌석은 앞쪽 번호부터 6개까지만 확인합니다. 수강생 화면은 빈 좌석 중 무작위로 고르지만, 실제로는 이 확인으로 충분히 걸러집니다.)
     function bookTimeOk(date, slot) {
       let def = sched().slots[slot];
@@ -48,7 +48,7 @@ service cloud.firestore {
       return request.time < st
         && (('one' in def && def.one == true)
           ? request.time < st - duration.value(24, 'h')
-          : (request.time < st - duration.value(12, 'h')
+          : (request.time < st - duration.value(1, 'h')
              || exists(seatRef(k + '1')) || exists(seatRef(k + '2')) || exists(seatRef(k + '3'))
              || exists(seatRef(k + '4')) || exists(seatRef(k + '5')) || exists(seatRef(k + '6'))));
     }

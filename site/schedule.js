@@ -166,9 +166,9 @@ export function opensOn(date) {
 }
 
 // 예약 가능 시간: 1:1 수업은 시작 24시간 전까지.
-// 단체 수업은 이미 신청자가 있으면 시작 직전까지, 본인이 첫 신청자라면 시작 12시간 전까지.
+// 단체 수업은 이미 신청자가 있으면 시작 직전까지, 본인이 첫 신청자라면 시작 1시간 전까지.
 // 예약할 수 없으면 그 이유(문장)를, 가능하면 빈 문자열을 돌려줍니다.
-export const ONE_BOOK_HOURS = 24, FIRST_BOOK_HOURS = 12;
+export const ONE_BOOK_HOURS = 24, FIRST_BOOK_HOURS = 1;
 export function bookingWindowProblem(def, date, bookedCount, now) {
   const t = (now == null ? Date.now() : now), startMs = new Date(date + 'T' + def.start + ':00+09:00').getTime();
   if (def.one) return t < startMs - ONE_BOOK_HOURS * 3600000 ? '' : '1:1 수업은 시작 ' + ONE_BOOK_HOURS + '시간 전까지 예약할 수 있어요.';
