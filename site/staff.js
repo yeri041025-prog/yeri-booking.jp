@@ -8,7 +8,7 @@ import { firebaseConfig, ADMIN_EMAIL } from "./firebase-config.js";
 import {
   DOW, DOW_ORDER, MAX_AHEAD, SEED, SEED_LABEL, slotList, slotsFor, isOff, teacherName, teacherIds, teachersWithSlots, daysLabel, newId,
   kstToday, shiftMonth, monthIndex, monthDays, groupByWeek, parseDate, statusOf, esc,
-  memberKey, passInfo, PASS_STATE, dotDate, minutesBetween, capForMinutes, defaultCap
+  memberKey, passInfo, PASS_STATE, dotDate, minutesBetween, capForMinutes, defaultCap, CATS
 } from "./schedule.js";
 import { initImport } from "./staff-import.js";
 
@@ -236,6 +236,7 @@ function slotFormHtml() {
     + '<div class="grid2"><label>적용 시작일 (비우면 계속)<input id="sf-from" type="date" value="' + esc(cur.from || '') + '"></label>'
     + '<label>적용 종료일 (비우면 계속)<input id="sf-to" type="date" value="' + esc(cur.to || '') + '"></label></div>'
     + '<p class="hint">달이 바뀌면서 시간이 달라지는 수업은, 지난 시간표 수업의 종료일을 말일로 하고 새 수업을 다음 달 1일 시작으로 추가하세요. 그러면 이번 달 수업은 그대로 유지됩니다.</p>'
+    + '<label>분류 (학생 화면 필터)<select id="sf-cat"><option value="">자동 (수업명으로 판단)</option>' + CATS.filter(c => c[0] !== 'one').map(c => '<option value="' + c[0] + '"' + (cur.cat === c[0] ? ' selected' : '') + '>' + esc(c[1]) + '</option>').join('') + '</select></label>'
     + '<label class="chk"><input type="checkbox" id="sf-one"' + (cur.one ? ' checked' : '') + '> 1:1 수업 (정원 1명 · 담당 센세에게 정해 둔 1:1 크레딧이 소진됩니다)</label>'
     + '<label class="chk"><input type="checkbox" id="sf-online"' + (cur.online !== false ? ' checked' : '') + '> 온라인 참여 가능 (학생이 예약할 때 현장/온라인 선택)</label>'
     + '<label>기본 강의실<input id="sf-room" maxlength="20" placeholder="예: 301호" value="' + esc(cur.room || '') + '"></label>'
@@ -304,6 +305,7 @@ async function saveSlot() {
   const next = clone(sched);
   next.slots[id] = { name, teacher, cap, days, start, end };
   if (one) next.slots[id].one = true;
+  if ($('sf-cat').value && !one) next.slots[id].cat = $('sf-cat').value;
   const room = $('sf-room').value.trim().slice(0, 20); if (room) next.slots[id].room = room;
   if (!$('sf-online').checked) next.slots[id].online = false;
   if (from) next.slots[id].from = from;

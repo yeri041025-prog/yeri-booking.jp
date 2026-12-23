@@ -17,6 +17,21 @@ export function slotCost(s, sched) {
   if (s && s.one) { const t = sched && sched.teachers && sched.teachers[s.teacher]; const c = t ? parseInt(t.oneCredits, 10) : 1; return c >= 1 ? c : 1; }
   return costForMinutes(minutesBetween(s.start, s.end));
 }
+// 수업 분류(필터). 수업에 cat 을 지정하지 않았으면 1:1 여부와 수업명으로 추정합니다.
+export const CATS = [['oneshot', '원샷(기초)'], ['jlpt', 'JLPT'], ['pattern', '패턴회화(초급)'], ['theme', '테마회화(중급)'], ['free', '自由会話(상급)'], ['one', '1:1']];
+export function catOf(s) {
+  if (!s) return '';
+  if (s.one) return 'one';
+  if (s.cat && CATS.some(c => c[0] === s.cat)) return s.cat;
+  const n = String(s.name || '');
+  if (/원샷|ワンショット/.test(n)) return 'oneshot';
+  if (/jlpt|n[1-5]\b/i.test(n)) return 'jlpt';
+  if (/1\s*:\s*1/.test(n)) return 'one';
+  if (/패턴/.test(n)) return 'pattern';
+  if (/테마/.test(n)) return 'theme';
+  if (/フリートーク|自由|프리토크/.test(n)) return 'free';
+  return '';
+}
 export const defaultCap = (start, end) => capForMinutes(minutesBetween(start, end));
 
 // days: 0=일 1=월 2=화 3=수 4=목 5=금 6=토

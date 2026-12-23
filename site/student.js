@@ -6,7 +6,7 @@ import { firebaseConfig } from "./firebase-config.js";
 import {
   DOW, DOW_ORDER, MAX_AHEAD, slotsFor, slotList, teachersWithSlots, teacherName,
   kstToday, kstNowHM, addDays, weekKey, shiftMonth, parseDate, esc,
-  memberKey, passInfo, PASS_STATE, dotDate, canCancel, canCancelAny, CANCEL_HOURS, bookingWindowProblem, slotCost, isOpenDate, opensOn, isOff
+  memberKey, passInfo, PASS_STATE, dotDate, canCancel, canCancelAny, CANCEL_HOURS, bookingWindowProblem, slotCost, isOpenDate, opensOn, isOff, CATS, catOf
 } from "./schedule.js";
 
 const app = initializeApp(firebaseConfig);
@@ -20,7 +20,7 @@ let weekStart = thisWeek;
 let selDate = today;
 let uid = null;
 let sched = null, schedLoaded = false;
-let teacherFilter = 'all', timeFilter = 'all', classFilter = 'all', showFull = true;
+let teacherFilter = 'all', timeFilter = 'all', classFilter = 'all', catFilter = 'all', showFull = true;
 let openSlot = null;
 let taken = {};      // "날짜_수업" -> Set(좌석번호)
 let rooms = {};      // 그날만 바뀐 강의실 { '날짜_수업': '301호' }
@@ -60,6 +60,7 @@ async function hash(s) {
 
 const isEnded = (date, slot) => date < today || (date === today && slot.end <= kstNowHM());
 function passes(slot) {
+  if (catFilter !== 'all' && catOf(slot) !== catFilter) return false;
   if (teacherFilter !== 'all' && slot.teacher !== teacherFilter) return false;
   if (classFilter !== 'all' && slot.name !== classFilter) return false;
   if (timeFilter !== 'all' && bucket(slot.start) !== timeFilter) return false;
@@ -142,6 +143,7 @@ function renderFilters() {
     $('f-class').innerHTML = '<option value="all">전체</option>' + classes.map(c => '<option value="' + esc(c) + '">' + esc(c) + '</option>').join('');
     $('f-time').innerHTML = Object.keys(TIME_LABEL).map(k => '<option value="' + k + '">' + TIME_LABEL[k] + '</option>').join('');
   }
+  $('f-cat').innerHTML = [['all', '전체']].concat(CATS).map(c => '<button class="chip' + (catFilter === c[0] ? ' on' : '') + '" type="button" data-cat="' + c[0] + '" aria-pressed="' + (catFilter === c[0]) + '">' + esc(c[1]) + '</button>').join('');
   $('f-teacher').value = teacherFilter; $('f-class').value = classFilter; $('f-time').value = timeFilter;
 }
 
@@ -414,6 +416,11 @@ document.addEventListener('click', async e => {
     catch (err) { delete confirmCancel[b.id]; feedback[key(b.date, b.slot)] = { ok: false, text: '취소하지 못했습니다. 수업 ' + CANCEL_HOURS + '시간 이내이거나 연결이 불안정할 수 있어요. 잠시 후 다시 시도해주세요.' }; }
     render();
   }
+});
+
+document.addEventListener('click', e => {
+  const c = e.target.closest('[data-cat]'); if (!c) return;
+  catFilter = c.dataset.cat; openSlot = null; render();
 });
 
 document.addEventListener('change', e => {
